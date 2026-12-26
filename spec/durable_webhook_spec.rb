@@ -137,11 +137,17 @@ RSpec.describe "durable webhook ingestion" do
   end
 
   describe "under other Active Job adapters" do
+    # Rails 7.1's test helper forces its own adapter in front of the configured
+    # one. It is lifted for the example and put back exactly as it was. Only
+    # the base class is touched: the gem's jobs inherit from it.
     around do |example|
+      forced = ActiveJob::Base._test_adapter
+      ActiveJob::Base.disable_test_adapter
       original = ActiveJob::Base.queue_adapter
       example.run
     ensure
       ActiveJob::Base.queue_adapter = original
+      ActiveJob::Base.enable_test_adapter(forced) if forced
     end
 
     # These adapters really run the follow-on profile lookup the first message

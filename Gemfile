@@ -3,6 +3,14 @@ source "https://rubygems.org"
 # Specify your gem's dependencies in instagram_connect.gemspec.
 gemspec
 
+# The gemspec allows every Rails from 7.1 up. CI sets RAILS_VERSION to run the
+# suite against each minor in that range; unset, the newest release is used.
+rails_version = ENV["RAILS_VERSION"]
+gem "rails", "~> #{rails_version}.0" if rails_version
+# Active Support before 8.1 passes JSON.generate an option json 3 rejects, so
+# those Rails versions do not run on json 3 at all.
+gem "json", "< 3" if rails_version && rails_version < "8.1"
+
 gem "puma"
 
 gem "sqlite3"
@@ -12,7 +20,8 @@ gem "sqlite3"
 gem "pg"
 gem "rack-test"
 gem "webmock"
-gem "rspec-rails", "~> 8.0"
+# rspec-rails 8 dropped Rails 7.1.
+gem "rspec-rails", rails_version == "7.1" ? "~> 7.1" : "~> 8.0"
 gem "factory_bot"
 gem "simplecov", require: false
 
