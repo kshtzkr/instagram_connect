@@ -60,6 +60,25 @@ jobs:
       - name: Run tests
         run: bundle exec rspec --format progress
 
+      # The gate says only that coverage fell short. This says where, which is
+      # what matters when one Ruby counts lines differently from another.
+      - name: Show what the coverage gate missed
+        if: failure()
+        run: |
+          ruby -rjson -e '
+            runs = JSON.parse(File.read("coverage/.resultset.json"))
+            runs.each_value do |run|
+              run["coverage"].each do |file, cov|
+                next unless file.include?("/app/") || file.include?("/lib/instagram_connect")
+                lines = Array(cov["lines"]).each_with_index.select { |hits, _| hits == 0 }.map { |_, i| i + 1 }
+                arms = (cov["branches"] || {}).flat_map { |cond, a| a.select { |_, hits| hits == 0 }.map { |arm, _| "#{cond} => #{arm}" } }
+                next if lines.empty? && arms.empty?
+                puts file.sub("#{Dir.pwd}/", "")
+                puts "  lines never run: #{lines.join(", ")}" unless lines.empty?
+                arms.each { |arm| puts "  branch never taken: #{arm}" }
+              end
+            end'
+
   # The gem ships its own migrations into whatever database the host runs, and
   # most hosts run Postgres. The SQLite job above is the fast default so a
   # contributor needs no services; this one is what stops adapter-specific DDL
@@ -105,6 +124,25 @@ jobs:
         run: |
           createdb -h localhost -U postgres instagram_connect_test
           bundle exec rspec --format progress
+
+      # The gate says only that coverage fell short. This says where, which is
+      # what matters when one Ruby counts lines differently from another.
+      - name: Show what the coverage gate missed
+        if: failure()
+        run: |
+          ruby -rjson -e '
+            runs = JSON.parse(File.read("coverage/.resultset.json"))
+            runs.each_value do |run|
+              run["coverage"].each do |file, cov|
+                next unless file.include?("/app/") || file.include?("/lib/instagram_connect")
+                lines = Array(cov["lines"]).each_with_index.select { |hits, _| hits == 0 }.map { |_, i| i + 1 }
+                arms = (cov["branches"] || {}).flat_map { |cond, a| a.select { |_, hits| hits == 0 }.map { |arm, _| "#{cond} => #{arm}" } }
+                next if lines.empty? && arms.empty?
+                puts file.sub("#{Dir.pwd}/", "")
+                puts "  lines never run: #{lines.join(", ")}" unless lines.empty?
+                arms.each { |arm| puts "  branch never taken: #{arm}" }
+              end
+            end'
 
   # The package is what an adopter installs. Every file the engine needs has to
   # be inside it, not merely in the repository.
