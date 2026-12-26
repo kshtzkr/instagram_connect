@@ -40,7 +40,8 @@ module InstagramConnect
                   :media_max_bytes, :allowed_media_types, :after_connect_redirect,
                   :webhook_max_bytes, :encrypt_webhook_receipts,
                   :webhook_receipt_encryption_options, :webhook_receipt_retention,
-                  :require_authentication, :account_scope
+                  :require_authentication, :account_scope,
+                  :media_proxy, :media_allowed_hosts
     attr_reader :auth_path
     attr_writer :theme
 
@@ -98,6 +99,13 @@ module InstagramConnect
       # included, before it is purged. In seconds; nil keeps it for ever.
       @webhook_receipt_retention = 30 * 24 * 60 * 60
       @media_max_bytes = 25 * 1024 * 1024
+      # Inbound media is fetched directly, never through a proxy named in the
+      # environment. A host that must egress through one names it here.
+      @media_proxy = nil
+      # Host names (and their subdomains) media may be downloaded from. Empty
+      # means no such restriction; the network-level guard in Media::SafeFetch
+      # applies either way.
+      @media_allowed_hosts = []
       @allowed_media_types = %w[
         image/jpeg image/png image/gif image/webp
         video/mp4 audio/mpeg audio/aac application/pdf
