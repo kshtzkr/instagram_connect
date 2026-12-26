@@ -48,7 +48,7 @@ customers on it.
 | Sensitive information is absent from logs | Met for tokens, secrets and media URLs. Message text removed from three places; an exception's own message is still logged |
 | Health checks and actionable alerts exist | Partly: `recovery_status` and `Doctor.production`. No endpoint, no alerting |
 | Existing functionality remains compatible or has documented migration steps | Met: see "Compatibility" |
-| CI passes | See "CI" below |
+| CI passes | Met: 18 of 18 jobs |
 | Production upgrade documentation is complete | Met |
 
 ## What was found and what was done
@@ -68,7 +68,7 @@ reactions (F-16, F-17).
 
 | | |
 |---|---|
-| Gem code (`app`, `lib`, `db`) | 989 lines added, 108 removed, 44 files. 593 of the added lines are code, the rest comments and blank lines |
+| Gem code (`app`, `lib`, `db`) | 995 lines added, 108 removed, 44 files. 593 of the added lines are code, the rest comments and blank lines |
 | Specs | 2,841 lines added in 17 new files. No existing spec file was edited |
 | Test plumbing | `spec/spec_helper.rb` (stand-in DNS), `spec/rails_helper.rb` (clear two new tables) |
 | New files | `webhook_receipt.rb`, `message_send.rb`, `stale_sends_job.rb`, `media/safe_fetch.rb`, `receipt_encryption.rb`, three migrations |
@@ -115,7 +115,7 @@ Postgres.
 receipt; a receipt's job racing three recovery runs; one webhook delivered four
 times at once; four overlapping replay runs on one event; four upserts of one
 comment; one echo ingested four times at once; four overlapping stale-send
-runs. 8 examples, 0 failures, 15 runs in a row.
+runs. 8 examples, 0 failures, 20 runs in a row locally and twice in CI.
 
 The first version of the replay claim failed this spec on its first run, which
 is how the defect described under F-15 was found.
@@ -224,17 +224,37 @@ on its own test database.
 |---|---|
 | Its whole suite on the released 0.3.18 | 15,628 examples, 0 failures, 8 pending |
 | Its 93 spec files that touch Instagram, on this branch | 1,656 examples, 0 failures |
-| Its whole suite on this branch | Running when this was committed; the result is added below once it finishes |
+| Its whole suite on this branch | 15,628 examples, 0 failures, 8 pending: the same as on 0.3.18 |
 | Its database after migrating on this branch | 0 columns removed or changed; 21 added: two new tables and `claimed_at` |
 
 Nothing was committed there.
 
 ### CI
 
-Not yet run when this was committed. The workflow runs on the pull request:
-lint, the suite on 14 combinations of Ruby 3.1 to 4.0 and Rails 7.1 to 8.1,
-Postgres at both ends of that range, and a check of the built package. The
-result is added here once it has run.
+GitHub Actions, run 51992323696 on commit `1716127`: all 18 jobs passed.
+
+| Job | Result |
+|---|---|
+| lint | No offenses |
+| package | 135 files packaged; every file under `app`, `bin`, `config`, `db` and `lib` included |
+| Ruby 3.1 with Rails 7.1, 7.2 | 876 examples, 0 failures, 9 pending, each |
+| Ruby 3.2 with Rails 7.1, 7.2, 8.0, 8.1 | 876 examples, 0 failures, 9 pending, each |
+| Ruby 3.3 with Rails 7.1, 7.2, 8.0, 8.1 | 876 examples, 0 failures, 9 pending, each |
+| Ruby 3.4 with Rails 7.2, 8.0, 8.1 | 876 examples, 0 failures, 9 pending, each |
+| Ruby 4.0 with Rails 8.1 | 876 examples, 0 failures, 9 pending |
+| Postgres: Ruby 3.1 with Rails 7.1 | 876 examples, 0 failures |
+| Postgres: Ruby 3.4 with Rails 8.1 | 876 examples, 0 failures |
+
+Every job enforces 100% line and branch coverage per file. The two Postgres
+jobs are where the threaded specs run.
+
+The first run of this matrix had three red jobs, all on Ruby 3.1. Every example
+passed there; the coverage gate did not. Ruby 3.1 resolves SimpleCov 0.22, which
+does not know the `simplecov:disable` comment the gem already used around two
+blocks it excludes on purpose (the railtie fallback and the `rate_limit`
+guard), so it counted them. The older `:nocov:` marker was added beside the new
+one, comments only, and the result was reproduced locally on SimpleCov 0.22
+before and after. Ruby 3.1 had not been in the matrix before this release.
 
 ### Not run
 
@@ -242,7 +262,8 @@ result is added here once it has run.
 - No production data was used.
 - No browser pass: no view, stylesheet or layout changed, and the engine's
   screens are covered by request specs.
-- Ruby 3.1 to 3.4 locally. Sidekiq, GoodJob and Resque anywhere.
+- Ruby 3.1 to 3.4 locally; they ran in CI. Sidekiq, GoodJob and Resque
+  anywhere.
 
 ## Limits that remain
 
