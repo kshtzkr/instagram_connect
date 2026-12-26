@@ -40,8 +40,17 @@ module InstagramConnect
       nil
     end
 
+    # A conditional transition. Returns true only to the runner that moved the
+    # event out of a non-processed state, so when the live job and a replay
+    # finish the same event, exactly one of them goes on to tell the host.
     def mark_processed!(subject = nil)
-      update!(status: "processed", processed_at: Time.current, subject: subject)
+      now = Time.current
+      won = self.class.where(id: id).where.not(status: "processed").update_all(
+        status: "processed", processed_at: now, updated_at: now,
+        subject_type: subject&.class&.polymorphic_name, subject_id: subject&.id
+      ) == 1
+      reload
+      won
     end
 
     # Recorded, not dropped: a field the gem does not parse yet is still worth

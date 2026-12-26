@@ -103,9 +103,11 @@ module InstagramConnect
         )
         handler = handler_class.new(envelope)
         subject = handler.call
-        record.mark_processed!(subject)
+        won = record.mark_processed!(subject)
         summary.count(field)
-        deliver(handler.notification, summary)
+        # Only the runner that finished the event tells the host. A replay that
+        # got there first has already decided whether to.
+        deliver(handler.notification, summary) if won
       rescue StandardError => e
         record.mark_failed!(e)
         summary.failed += 1
