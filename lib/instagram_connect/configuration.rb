@@ -37,7 +37,8 @@ module InstagramConnect
                   :parent_controller, :authenticate_with, :current_user_id_resolver,
                   :on_message, :on_comment, :on_postback,
                   :logger, :default_per_page, :inherit_host_layout,
-                  :media_max_bytes, :allowed_media_types, :after_connect_redirect
+                  :media_max_bytes, :allowed_media_types, :after_connect_redirect,
+                  :webhook_max_bytes
     attr_reader :auth_path
     attr_writer :theme
 
@@ -75,6 +76,9 @@ module InstagramConnect
       @theme = {}
       # Where the OAuth callback redirects after connecting an account.
       @after_connect_redirect = "/"
+      # The largest webhook body the endpoint will read. Meta batches at most
+      # 1000 small events, so this is far above anything genuine.
+      @webhook_max_bytes = 10 * 1024 * 1024
       @media_max_bytes = 25 * 1024 * 1024
       @allowed_media_types = %w[
         image/jpeg image/png image/gif image/webp

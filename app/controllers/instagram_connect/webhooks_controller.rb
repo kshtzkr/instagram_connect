@@ -38,11 +38,40 @@ module InstagramConnect
 
     private
 
+    # Runs before Rails reads the body for its request log — the only point
+    # early enough to bound it. The same hook keeps message text out of the
+    # logged parameters, for this controller only.
+    def process_action(*)
+      request.set_header("action_dispatch.parameter_filter",
+                         Array(request.get_header("action_dispatch.parameter_filter")) + [ "entry" ])
+      return head(413) unless bound_body
+
+      super
+    end
+
+    # Enforced on the bytes actually read: a chunked request carries no
+    # Content-Length, so that header is a shortcut, never the check. Reading
+    # one byte past the limit is what proves the body is too large.
+    def bound_body
+      limit = InstagramConnect.configuration.webhook_max_bytes.to_i
+      return false if request.content_length.to_i > limit
+
+      request.set_header("RAW_POST_DATA", request.get_header("RAW_POST_DATA") || read_stream(limit + 1))
+      request.get_header("RAW_POST_DATA").bytesize <= limit
+    end
+
+    def read_stream(bytes)
+      stream = request.body_stream || StringIO.new
+      stream.rewind if stream.respond_to?(:rewind)
+      stream.read(bytes).to_s
+    end
+
     def valid_verification?
       token = InstagramConnect.configuration.verify_token.to_s
       return false if token.empty?
 
-      params["hub.mode"] == "subscribe" && params["hub.verify_token"].to_s == token
+      params["hub.mode"] == "subscribe" &&
+        ActiveSupport::SecurityUtils.secure_compare(params["hub.verify_token"].to_s, token)
     end
 
     def parse_json(raw)
