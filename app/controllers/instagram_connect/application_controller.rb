@@ -18,7 +18,20 @@ module InstagramConnect
 
     def authenticate_instagram_connect!
       handler = InstagramConnect.configuration.authenticate_with
-      instance_exec(&handler) if handler.respond_to?(:call)
+      return instance_exec(&handler) if handler.respond_to?(:call)
+
+      head :forbidden if InstagramConnect.configuration.require_authentication
+    end
+
+    # Narrows a lookup to the accounts this operator may use. With no
+    # account_scope configured it returns the relation untouched, which is
+    # exactly the behaviour from before the setting existed. A subquery, never
+    # a join, so counts and pagination stay correct.
+    def instagram_connect_scoped(relation, column = :account_id)
+      scope = InstagramConnect.configuration.account_scope
+      return relation unless scope.respond_to?(:call)
+
+      relation.where(column => instance_exec(&scope).select(:id))
     end
 
     def instagram_connect_user_id

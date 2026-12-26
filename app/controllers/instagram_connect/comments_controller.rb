@@ -8,7 +8,7 @@ module InstagramConnect
     def index
       per = InstagramConnect.configuration.default_per_page
       @page = [ params[:page].to_i, 1 ].max
-      @comments = Comment.order(created_at: :desc).limit(per).offset((@page - 1) * per)
+      @comments = instagram_connect_scoped(Comment).order(created_at: :desc).limit(per).offset((@page - 1) * per)
     end
 
     def reply
@@ -38,7 +38,7 @@ module InstagramConnect
     private
 
     def set_comment
-      @comment = Comment.find(params[:id])
+      @comment = instagram_connect_scoped(Comment).find(params[:id])
     end
 
     def moderate(notice:, call:, on_success:)

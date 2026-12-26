@@ -13,6 +13,9 @@ module InstagramConnect
       Doctor.run.each do |check|
         say(format("%-9s %s", check[:ok] ? "OK" : "MISSING", check[:label]))
       end
+      Doctor.production.each do |check|
+        say(format("%-9s %s", check[:ok] ? "OK" : "WARNING", check[:label]))
+      end
     end
   end
 end

@@ -39,7 +39,8 @@ module InstagramConnect
                   :logger, :default_per_page, :inherit_host_layout,
                   :media_max_bytes, :allowed_media_types, :after_connect_redirect,
                   :webhook_max_bytes, :encrypt_webhook_receipts,
-                  :webhook_receipt_encryption_options, :webhook_receipt_retention
+                  :webhook_receipt_encryption_options, :webhook_receipt_retention,
+                  :require_authentication, :account_scope
     attr_reader :auth_path
     attr_writer :theme
 
@@ -63,6 +64,14 @@ module InstagramConnect
       @encrypt_tokens = true
       @parent_controller = "::ApplicationController"
       @authenticate_with = nil
+      # Refuse every engine screen when no authenticate_with hook is set. Off
+      # by default: a host may authenticate in its parent controller instead.
+      @require_authentication = false
+      # Which connected accounts the signed-in operator may use: a callable run
+      # in the controller, returning an Account relation. Unset, every operator
+      # the host lets in can use every account — set it for multi-account
+      # isolation.
+      @account_scope = nil
       @current_user_id_resolver = -> { respond_to?(:current_user) && current_user ? current_user.id : nil }
       @on_message = nil
       @on_comment = nil

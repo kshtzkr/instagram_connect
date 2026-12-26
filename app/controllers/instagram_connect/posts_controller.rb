@@ -29,7 +29,7 @@ module InstagramConnect
     private
 
     def require_account
-      @account = Account.active.first
+      @account = instagram_connect_scoped(Account.active, :id).first
       redirect_to conversations_path, alert: "Connect an Instagram account first." if @account.nil?
     end
 
