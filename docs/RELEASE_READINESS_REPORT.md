@@ -68,14 +68,14 @@ reactions (F-16, F-17).
 
 | | |
 |---|---|
-| Gem code (`app`, `lib`, `db`) | 976 lines added, 106 removed, 44 files. 591 of the added lines are code, the rest comments and blank lines |
-| Specs | 2,781 lines added in 17 new files. No existing spec file was edited |
+| Gem code (`app`, `lib`, `db`) | 989 lines added, 108 removed, 44 files. 593 of the added lines are code, the rest comments and blank lines |
+| Specs | 2,841 lines added in 17 new files. No existing spec file was edited |
 | Test plumbing | `spec/spec_helper.rb` (stand-in DNS), `spec/rails_helper.rb` (clear two new tables) |
 | New files | `webhook_receipt.rb`, `message_send.rb`, `stale_sends_job.rb`, `media/safe_fetch.rb`, `receipt_encryption.rb`, three migrations |
 | Dependencies | None added. The new code uses the standard library (`net/http`, `resolv`, `ipaddr`, `openssl`) |
 
 The plan for this release estimated about 430 lines of code and promised no
-change to any existing table. It came to 591, and one nullable column,
+change to any existing table. It came to 593, and one nullable column,
 `claimed_at`, was added to `instagram_connect_webhook_events`. The column was
 added because a threaded spec showed that the planned claim, a compare-and-set
 on the attempt count, did not keep two replay runs apart.
@@ -101,8 +101,8 @@ statements did not change.
 | Before any change: SQLite, fresh dependency resolve | 528 examples, **128 failures** |
 | The 56 spec files that existed before, unmodified, against this branch: SQLite | 528 examples, 0 failures |
 | The same, Postgres | 528 examples, 0 failures |
-| Whole suite, fresh resolve (Rails 8.1.4.1, json 3.2.0, httparty 0.24.2), SQLite | 868 examples, 0 failures, 9 pending, 100% line (2117/2117) and branch (544/544) |
-| Whole suite, fresh resolve, Postgres | 868 examples, 0 failures, 100% line and branch |
+| Whole suite, fresh resolve (Rails 8.1.4.1, json 3.2.0, httparty 0.24.2), SQLite | 876 examples, 0 failures, 9 pending, 100% line (2117/2117) and branch (544/544) |
+| Whole suite, fresh resolve, Postgres | 876 examples, 0 failures, 100% line and branch |
 | rubocop | 108 files, no offenses |
 
 The 9 pending on SQLite are the examples that need a database shared between
@@ -126,10 +126,10 @@ Locally, on Ruby 4.0.0, the whole suite:
 
 | Rails | SQLite | Postgres |
 |---|---|---|
-| 7.1.6 | 868 examples, 0 failures, 100% | 868 examples, 0 failures, 100% |
-| 7.2.3 | 868 examples, 0 failures, 100% | 868 examples, 0 failures, 100% |
-| 8.0.5.1 | 868 examples, 0 failures, 100% | 868 examples, 0 failures, 100% |
-| 8.1.4.1 | 868 examples, 0 failures, 100% | 868 examples, 0 failures, 100% |
+| 7.1.6 | 876 examples, 0 failures, 100% | 876 examples, 0 failures, 100% |
+| 7.2.3 | 876 examples, 0 failures, 100% | 876 examples, 0 failures, 100% |
+| 8.0.5.1 | 876 examples, 0 failures, 100% | 876 examples, 0 failures, 100% |
+| 8.1.4.1 | 876 examples, 0 failures, 100% | 876 examples, 0 failures, 100% |
 
 Before the migration tag fix, Rails 7.1 and 7.2 loaded nothing: 0 examples.
 

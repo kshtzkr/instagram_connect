@@ -59,6 +59,16 @@ RSpec.describe "webhook request limits", type: :request do
     expect(stream.pos).to eq(65)
   end
 
+  it "reads no more than one byte past the limit from a chunked stream either" do
+    stream = StringIO.new("x" * 10_000)
+
+    status = rack_post("x" * 10_000, input: stream, content_length: nil,
+                                     extra: { "HTTP_TRANSFER_ENCODING" => "chunked" })
+
+    expect(status).to eq(413)
+    expect(stream.pos).to eq(65)
+  end
+
   it "still verifies a body another layer already read, when the stream can rewind" do
     stream = StringIO.new(body)
     stream.read

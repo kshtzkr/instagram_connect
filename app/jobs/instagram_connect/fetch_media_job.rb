@@ -12,10 +12,13 @@ module InstagramConnect
   # is no longer available".
   class FetchMediaJob < ApplicationJob
     TIMEOUT = 30
-    TRANSPORT_ERRORS = [
+    # Every network failure, not a chosen few: a TLS error or an unreachable
+    # network is as likely to pass as a timeout, and the link cannot be
+    # fetched again once this job gives up.
+    TRANSPORT_ERRORS = ([
       Errno::ECONNRESET, Errno::ECONNREFUSED, Errno::EHOSTUNREACH, Errno::ETIMEDOUT,
       Net::OpenTimeout, Net::ReadTimeout, SocketError, IOError
-    ].freeze
+    ] + InstagramConnect::CONNECT_ERRORS + InstagramConnect::TRANSPORT_ERRORS).uniq.freeze
 
     retry_on(*TRANSPORT_ERRORS, attempts: 3, wait: :polynomially_longer) do |job, error|
       exhausted(job.arguments.first, error)

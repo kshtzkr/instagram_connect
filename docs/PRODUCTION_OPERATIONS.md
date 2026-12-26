@@ -14,8 +14,11 @@ does. Recovery in particular only happens if these run:
 | `InstagramConnect::RefreshTokensJob` | daily | Instagram Login tokens expire after 60 days. |
 | `InstagramConnect::AccountReadinessJob` | hourly | A dropped Page subscription or a rotated token is not noticed. |
 
-All four are safe to run from several processes at once, and safe to run by hand
-at any time: `InstagramConnect::ReplayEventsJob.perform_now`.
+`ReplayEventsJob` and `StaleSendsJob` are safe to run from several processes at
+once: every row they take, they take with a conditional update. The other two
+were not changed in 0.4 and are not guarded against overlapping runs; schedule
+each from one place. All four can be run by hand at any time:
+`InstagramConnect::ReplayEventsJob.perform_now`.
 
 `ReplayEventsJob` takes the same arguments it always did: `field:`, `since:`,
 `limit:` (default 500), `config:`.
@@ -108,6 +111,10 @@ A dead receipt is kept for `config.webhook_receipt_retention` (30 days by
 default; `nil` keeps it for ever) and then purged by the next recovery run. It
 holds the raw webhook, message text included, so this is a data-retention
 setting as much as an operational one.
+
+Only dead receipts are purged. One that has simply waited, because the recovery
+job was not running, is never removed for its age: it is processed whenever
+recovery next runs, with callbacks off if it is more than a day old.
 
 ### Failed events
 

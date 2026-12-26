@@ -109,6 +109,18 @@ resends.
 - A storage error marks the attachment `unavailable` instead of leaving it
   pending.
 
+- A download that fails for a network reason (a name that does not resolve, a
+  TLS error, an unreachable network) is retried three times before the
+  attachment is given up. Before, only some network errors were.
+
+### If you call the gem's models directly
+
+- `WebhookEvent#mark_processed!` is now one conditional `UPDATE`. It returns
+  `true` only when it moved the event out of a non-processed state, and it no
+  longer runs validations or callbacks.
+- `WebhookEvent.claim` sets `claimed_at`, and `mark_processed!`,
+  `mark_failed!` and `mark_unhandled!` clear it.
+
 ### Everything else
 
 - OAuth state is single-use, expires after ten minutes, and is never accepted

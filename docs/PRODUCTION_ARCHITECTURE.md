@@ -151,6 +151,8 @@ choose. It has two layers, described in
 [SECURITY_HARDENING.md](SECURITY_HARDENING.md#media-downloads). Instagram's CDN
 links expire and cannot be requested again, so a refused or failed download is
 recorded on the attachment as `unavailable` with its reason, never left pending.
+A network failure, including a name that does not resolve, is retried three
+times first, because once this job gives up the file is gone.
 
 ## What the gem does not own
 

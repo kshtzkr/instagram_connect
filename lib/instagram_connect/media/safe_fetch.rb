@@ -122,7 +122,10 @@ module InstagramConnect
         raise Blocked, "host_not_trusted:#{host}" unless trusted?(host)
 
         addresses = self.class.resolver.call(host)
-        raise Blocked, "unresolvable:#{host}" if addresses.empty?
+        # No answer is a network failure, raised like any other so the caller
+        # can retry. A resolver having a bad moment is not a reason to refuse
+        # a file for good.
+        raise SocketError, "#{host} did not resolve" if addresses.empty?
         # Every address, not just the first: a name that answers with one
         # public and one internal address is not a public name.
         raise Blocked, "address_not_public:#{host}" unless addresses.all? { |a| self.class.public_address?(a) }

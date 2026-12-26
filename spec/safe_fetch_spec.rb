@@ -103,12 +103,6 @@ RSpec.describe InstagramConnect::Media::SafeFetch do
       expect(fetch("https://cdn exa mple/a.jpg").error).to eq("invalid_url")
     end
 
-    it "a name that does not resolve" do
-      resolve({})
-
-      expect(fetch.error).to eq("unresolvable:cdn.example")
-    end
-
     it "a name that resolves to an internal address" do
       resolve("cdn.example" => "10.0.0.5")
 
@@ -159,6 +153,15 @@ RSpec.describe InstagramConnect::Media::SafeFetch do
       stub_request(:get, url).to_raise(Net::ReadTimeout)
 
       expect { fetch }.to raise_error(Net::ReadTimeout)
+    end
+
+    # A resolver that answers nothing may only be having a bad moment. That is
+    # a network failure to retry, not a URL to refuse for good.
+    it "raises, rather than refuses, when the name does not resolve" do
+      resolve({})
+
+      expect { fetch }.to raise_error(SocketError, /cdn\.example/)
+      expect(a_request(:any, //)).not_to have_been_made
     end
   end
 

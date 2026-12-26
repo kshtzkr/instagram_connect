@@ -64,9 +64,12 @@ module InstagramConnect
     # Enforced on the bytes actually read: a chunked request carries no
     # Content-Length, so that header is a shortcut, never the check. Reading
     # one byte past the limit is what proves the body is too large.
+    #
+    # The header is read from the env, not through request.content_length:
+    # for a chunked request Rails answers that by reading the whole body.
     def bound_body
       limit = InstagramConnect.configuration.webhook_max_bytes.to_i
-      return false if request.content_length.to_i > limit
+      return false if request.get_header("CONTENT_LENGTH").to_i > limit
 
       request.set_header("RAW_POST_DATA", request.get_header("RAW_POST_DATA") || read_stream(limit + 1))
       request.get_header("RAW_POST_DATA").bytesize <= limit

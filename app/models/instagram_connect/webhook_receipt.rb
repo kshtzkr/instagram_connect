@@ -69,9 +69,11 @@ module InstagramConnect
       end
     end
 
-    # Retention for receipts that never ingested. nil keeps them for ever.
+    # Retention for dead receipts: ones that failed every attempt. nil keeps
+    # them for ever. A receipt that has merely waited, however long, is never
+    # purged — it has not been tried, and recovery still owes it a run.
     def self.purge(retention)
-      where(received_at: ...(Time.current - retention)).delete_all if retention
+      dead.where(received_at: ...(Time.current - retention)).delete_all if retention
     end
 
     # A webhook that old is history: storing it is right, announcing it to the

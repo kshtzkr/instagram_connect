@@ -71,6 +71,38 @@ RSpec.describe "media downloads" do
       expect(message.reload.media_status).to eq("unavailable")
     end
 
+    # Instagram's links cannot be fetched again later, so a passing network
+    # fault must be retried rather than recorded as the file's final state.
+    [ OpenSSL::SSL::SSLError, Errno::ENETUNREACH, Net::WriteTimeout ].each do |error|
+      it "retries on #{error} instead of giving the file up" do
+        stub_request(:get, "https://cdn.example/a.jpg").to_raise(error)
+        record = attachment("https://cdn.example/a.jpg")
+
+        expect { InstagramConnect::FetchMediaJob.perform_now(record.id) }
+          .to have_enqueued_job(InstagramConnect::FetchMediaJob).with(record.id)
+        expect(record.reload.state).to eq("pending")
+      end
+    end
+
+    it "retries when the name does not resolve" do
+      InstagramConnect::Media::SafeFetch.resolver = ->(_host) { [] }
+      record = attachment("https://cdn.example/a.jpg")
+
+      expect { InstagramConnect::FetchMediaJob.perform_now(record.id) }
+        .to have_enqueued_job(InstagramConnect::FetchMediaJob).with(record.id)
+      expect(record.reload.state).to eq("pending")
+    end
+
+    it "gives the file up, saying why, once the retries are spent" do
+      stub_request(:get, "https://cdn.example/a.jpg").to_raise(OpenSSL::SSL::SSLError)
+      record = attachment("https://cdn.example/a.jpg")
+
+      perform_enqueued_jobs { InstagramConnect::FetchMediaJob.perform_later(record.id) }
+
+      expect(record.reload.state).to eq("unavailable")
+      expect(record.error).to eq("transport:OpenSSL::SSL::SSLError")
+    end
+
     it "sends no credentials with the download" do
       stub_request(:get, "https://cdn.example/a.jpg")
         .to_return(status: 200, body: jpeg, headers: { "Content-Type" => "image/jpeg" })

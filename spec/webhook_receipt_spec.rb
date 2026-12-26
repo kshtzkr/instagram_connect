@@ -189,7 +189,7 @@ RSpec.describe InstagramConnect::WebhookReceipt do
       expect(InstagramConnect.configuration.on_message).to be_present
     end
 
-    it "purges receipts older than the retention, whatever their state" do
+    it "purges a dead receipt once it is older than the retention" do
       old = receipt(received_at: 31.days.ago, attempts: 5)
       kept = receipt(received_at: 29.days.ago, attempts: 5)
 
@@ -197,6 +197,21 @@ RSpec.describe InstagramConnect::WebhookReceipt do
 
       expect(described_class.pluck(:id)).to eq([ kept.id ])
       expect(described_class.exists?(old.id)).to be(false)
+    end
+
+    it "never purges a receipt that was not attempted, however long it waited" do
+      waiting = receipt(received_at: 45.days.ago)
+
+      expect { described_class.recover }.to change(InstagramConnect::Message, :count).by(1)
+      expect(described_class.exists?(waiting.id)).to be(false)
+    end
+
+    it "does not purge an old receipt a runner is still holding" do
+      held = receipt(received_at: 45.days.ago, attempts: 5, claimed_at: 1.minute.ago)
+
+      described_class.recover
+
+      expect(described_class.exists?(held.id)).to be(true)
     end
 
     it "keeps everything when retention is nil" do
