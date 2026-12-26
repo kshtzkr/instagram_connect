@@ -23,6 +23,8 @@ module InstagramConnect
           # re-register it on the conversation (it was registered when sent).
           if (existing = existing_message)
             enrich(existing)
+            # An echo is the proof a send with a lost answer was delivered.
+            existing.settle_from_sends! if echo?
             return existing
           end
 
@@ -64,7 +66,51 @@ module InstagramConnect
           return if mid.blank?
 
           InstagramConnect::Message.find_by(account_id: conversation.account_id,
-                                            ig_message_id: mid)
+                                            ig_message_id: mid) || echoed_send&.message
+        end
+
+        # How far an echo's own timestamp may sit from the moment the call it
+        # answers was started: the call can run for the client's whole timeout,
+        # and two machines' clocks never agree exactly.
+        CLOCK_TOLERANCE = 10
+
+        # The send this echo answers, when it is one of this gem's.
+        #
+        # By Meta's id where the id is known. Otherwise only when exactly one
+        # send whose outcome is unknown fits on every count — this account,
+        # this thread, the same part's exact text, started inside the echo's
+        # window. Two that fit is not a match: tying a customer's delivery to
+        # the wrong message is worse than a second bubble.
+        def echoed_send
+          return unless echo?
+
+          sends = InstagramConnect::MessageSend.where(account_id: account.id)
+          known = sends.find_by(ig_message_id: mid)
+          return known if known
+
+          fits = unresolved_sends(sends).select { |send| answers?(send) }
+          return unless fits.one?
+
+          # Losing the stamp means the send's own HTTP answer wrote the id in
+          # the meantime, so it is found by id after all.
+          fits.first.confirm!(mid) ? fits.first : sends.find_by(ig_message_id: mid)
+        end
+
+        def unresolved_sends(sends)
+          at = envelope.occurred_at
+          return [] if at.nil?
+
+          sends.unresolved.where(conversation_id: conversation.id)
+               .where(started_at: (at - InstagramConnect::Client::TIMEOUT - CLOCK_TOLERANCE)..(at + CLOCK_TOLERANCE))
+               .includes(:message)
+        end
+
+        def answers?(send)
+          if send.part == InstagramConnect::MessageSend::ATTACHMENT
+            attachments.any? && payload["text"].blank?
+          else
+            payload["text"].present? && send.message.text_parts[send.part] == payload["text"]
+          end
         end
 
         # Fill only what the original write could not know — Meta's clock, the

@@ -48,6 +48,7 @@ module InstagramConnect
     instagram_connect_insight_snapshots
     instagram_connect_api_budgets
     instagram_connect_webhook_receipts
+    instagram_connect_message_sends
   ].freeze
 
   class << self
@@ -76,7 +77,8 @@ module InstagramConnect
         overdue_receipts: overdue.count,
         oldest_overdue_receipt_at: overdue.minimum(:received_at),
         dead_receipts: WebhookReceipt.dead.count,
-        failed_events: WebhookEvent.where(status: "failed").count
+        failed_events: WebhookEvent.where(status: "failed").count,
+        stale_sends: Message.stale_sending.count
       }
     end
 

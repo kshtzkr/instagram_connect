@@ -132,6 +132,7 @@ RSpec.configure do |config|
     InstagramConnect::WebhookEvent.delete_all
     InstagramConnect::MessageReaction.delete_all
     InstagramConnect::MessageAttachment.delete_all
+    InstagramConnect::MessageSend.delete_all
     InstagramConnect::Mention.delete_all
     InstagramConnect::InsightSnapshot.delete_all
     InstagramConnect::MediaItem.delete_all
