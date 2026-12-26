@@ -38,7 +38,8 @@ module InstagramConnect
                   :on_message, :on_comment, :on_postback,
                   :logger, :default_per_page, :inherit_host_layout,
                   :media_max_bytes, :allowed_media_types, :after_connect_redirect,
-                  :webhook_max_bytes
+                  :webhook_max_bytes, :encrypt_webhook_receipts,
+                  :webhook_receipt_encryption_options, :webhook_receipt_retention
     attr_reader :auth_path
     attr_writer :theme
 
@@ -79,6 +80,14 @@ module InstagramConnect
       # The largest webhook body the endpoint will read. Meta batches at most
       # 1000 small events, so this is far above anything genuine.
       @webhook_max_bytes = 10 * 1024 * 1024
+      # Stored webhooks awaiting ingest. nil encrypts them whenever the host has
+      # Active Record Encryption configured; true requires it; false turns it
+      # off. Independent of encrypt_tokens. See ReceiptEncryption.
+      @encrypt_webhook_receipts = nil
+      @webhook_receipt_encryption_options = {}
+      # How long a webhook that could not be ingested is kept, message text
+      # included, before it is purged. In seconds; nil keeps it for ever.
+      @webhook_receipt_retention = 30 * 24 * 60 * 60
       @media_max_bytes = 25 * 1024 * 1024
       @allowed_media_types = %w[
         image/jpeg image/png image/gif image/webp

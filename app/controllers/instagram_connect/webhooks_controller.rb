@@ -23,20 +23,32 @@ module InstagramConnect
       end
     end
 
-    # POST — a batch of events. Verify the signature, then enqueue ingestion.
+    # POST — a batch of events. Verify the signature, store the delivery, and
+    # only then acknowledge it. Meta does not re-send what it was told arrived,
+    # so the 200 must not go out before the events are somewhere durable.
     def receive
       unless SignatureVerifier.valid?(raw_body: request.raw_post, signature: request.headers["X-Hub-Signature-256"])
         return head :unauthorized
       end
+      return head :bad_request unless parse_json(request.raw_post).is_a?(Hash)
 
-      payload = parse_json(request.raw_post)
-      return head :bad_request if payload.nil?
-
-      IngestJob.perform_later(payload)
+      receipt = WebhookReceipt.create!(payload: request.raw_post.dup.force_encoding(Encoding::UTF_8),
+                                       received_at: Time.current)
+      enqueue(receipt)
       head :ok
     end
 
     private
+
+    # The receipt is committed, so a queue that cannot take the job costs time
+    # rather than the event: ReplayEventsJob recovers it.
+    def enqueue(receipt)
+      IngestJob.perform_later("receipt_id" => receipt.id)
+    rescue StandardError => e
+      InstagramConnect.configuration.logger&.error(
+        "[instagram_connect] receipt=#{receipt.id} stored but not enqueued: #{e.class}"
+      )
+    end
 
     # Runs before Rails reads the body for its request log — the only point
     # early enough to bound it. The same hook keeps message text out of the

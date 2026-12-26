@@ -128,6 +128,7 @@ RSpec.configure do |config|
 
     # Child-first so a foreign key (if an adopter's database enforces one)
     # never blocks the delete.
+    InstagramConnect::WebhookReceipt.delete_all
     InstagramConnect::WebhookEvent.delete_all
     InstagramConnect::MessageReaction.delete_all
     InstagramConnect::MessageAttachment.delete_all

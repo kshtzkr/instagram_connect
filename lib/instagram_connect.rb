@@ -17,6 +17,7 @@ require_relative "instagram_connect/text_splitter"
 require_relative "instagram_connect/messaging_window"
 require_relative "instagram_connect/ingest"
 require_relative "instagram_connect/rate_limiter"
+require_relative "instagram_connect/receipt_encryption"
 require_relative "instagram_connect/doctor"
 
 # InstagramConnect connects a Rails app to Instagram over the official Meta
@@ -46,6 +47,7 @@ module InstagramConnect
     instagram_connect_mentions
     instagram_connect_insight_snapshots
     instagram_connect_api_budgets
+    instagram_connect_webhook_receipts
   ].freeze
 
   class << self
@@ -63,6 +65,19 @@ module InstagramConnect
 
     def reset!
       @configuration = Configuration.new
+    end
+
+    # What is waiting on the recovery jobs, for a host's own monitoring. The
+    # gem schedules nothing, so a number that keeps growing here means
+    # ReplayEventsJob is not being run.
+    def recovery_status
+      overdue = WebhookReceipt.overdue
+      {
+        overdue_receipts: overdue.count,
+        oldest_overdue_receipt_at: overdue.minimum(:received_at),
+        dead_receipts: WebhookReceipt.dead.count,
+        failed_events: WebhookEvent.where(status: "failed").count
+      }
     end
 
     # The gem's base stylesheet, inlined into its layout so the UI is styled

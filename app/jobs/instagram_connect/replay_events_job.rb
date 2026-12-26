@@ -18,6 +18,9 @@ module InstagramConnect
     def perform(field: nil, since: nil, limit: 500, config: nil)
       configuration = config || InstagramConnect.configuration
 
+      # Deliveries that were acknowledged but whose job never finished.
+      WebhookReceipt.recover(config: configuration, limit: limit)
+
       scope = WebhookEvent.replayable.chronological.limit(limit)
       scope = scope.for_field(field) if field.present?
       scope = scope.where(created_at: since..) if since.present?
