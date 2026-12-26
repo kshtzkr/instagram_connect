@@ -1,4 +1,22 @@
+require "net/http"
+require "openssl"
+require "socket"
+require "timeout"
+
 module InstagramConnect
+  # Raised before any of a request is written: the connection was never made,
+  # so nothing reached the other side and the call is safe to make again.
+  CONNECT_ERRORS = [
+    Net::OpenTimeout, Errno::ECONNREFUSED, Errno::EHOSTUNREACH, Errno::ENETUNREACH, SocketError
+  ].freeze
+
+  # What a network call can raise once the request is under way. Any of these
+  # leaves the outcome unknown: the other side may have acted on it.
+  TRANSPORT_ERRORS = [
+    Timeout::Error, Errno::ECONNRESET, Errno::EPIPE, Errno::ETIMEDOUT,
+    EOFError, IOError, OpenSSL::SSL::SSLError
+  ].freeze
+
   # Base class for every error raised by the gem.
   class Error < StandardError; end
 

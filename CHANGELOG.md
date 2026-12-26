@@ -6,6 +6,80 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-26
+
+A hardening release. No default changes, no public name changes, and the five
+message statuses are the same. Read [docs/UPGRADE_GUIDE.md](docs/UPGRADE_GUIDE.md)
+before deploying: two jobs now need scheduling, and a scheduled replay can now
+trigger your callbacks.
+
+### Fixed
+
+- **A webhook is stored before it is acknowledged.** The endpoint answered 200 once a job was
+  enqueued and wrote nothing until that job ran, so a lost job lost the event; Meta does not
+  re-send. The verified body is now written to `instagram_connect_webhook_receipts` in the
+  request, and `ReplayEventsJob` recovers any whose job did not finish.
+- **One event the ledger cannot store no longer stops the events after it.**
+- **A network error no longer leaves a message `sending`.** A connection that was never opened
+  fails it as `network_error`; anything after the request left fails it as `stalled`, the
+  outcome being unknown. Neither is resent automatically.
+- **Replies that take several sends no longer show as several bubbles.** A photo with a
+  caption, or a reply split over 1000 bytes, kept only its first Meta id, so the echoes of the
+  rest were saved as new messages. Every send is now recorded.
+- **An echo that arrives before the HTTP answer no longer strands the message.**
+- **A send whose answer was lost is settled by Meta's echo.** Matched by Meta's id, or, where
+  the id was never learned, only when exactly one unresolved send fits on account, thread,
+  Meta's timestamp and exact text.
+- **Inbound media is downloaded under an SSRF guard.** HTTPS on 443 only, public addresses
+  only (checked against the IANA special-purpose registries), the connection pinned to the
+  checked address, every redirect re-checked, the body cut off at `media_max_bytes`.
+- **`Client#fetch_media_binary` no longer sends the bearer token to hosts other than the
+  account's Graph host.**
+- **The OAuth state is single-use, expires after ten minutes, and is never accepted blank.**
+- **Replay tells the host about what it recovers**, for events under 24 hours old whose row it
+  created, and only one of two runners finishing the same event fires the callback.
+- **Replay is no longer blocked by rows it can never process**, and an event is held under a
+  claim while a runner works on it, so overlapping runs do not repeat the work.
+- **Comments and reactions are looked up within their account.** A comment two connected
+  accounts could both see moved between them.
+- **The migrations load on Rails 7.1 and 7.2.** Two of them carried a `Migration[8.0]` tag.
+- **Graph responses parse under json 3.** HTTParty's parser passed an option json 3 rejects, so
+  every call raised.
+- **The webhook endpoint reads at most `webhook_max_bytes`**, chunked requests included, and
+  no longer writes message text to the request log or to job arguments.
+- **A storage failure marks an attachment unavailable** instead of leaving it pending.
+
+### Added
+
+- `config.account_scope` — which connected accounts the signed-in operator may use. Unset,
+  every operator the host lets in can use every account, as before.
+- `config.require_authentication` — refuse the engine's screens when no `authenticate_with`
+  hook is set. Off by default.
+- `config.queue_name` — the queue the gem's jobs go on. Default `:default`.
+- `config.encrypt_webhook_receipts`, `webhook_receipt_encryption_options`,
+  `webhook_receipt_retention`, `webhook_max_bytes`, `media_proxy`, `media_allowed_hosts`.
+- `InstagramConnect::StaleSendsJob` — fails messages a dead worker left `sending`. A recovery
+  operation the host schedules.
+- `InstagramConnect.recovery_status` and `InstagramConnect::Doctor.production`.
+- CI runs Rails 7.1 to 8.1 on Ruby 3.1 to 4.0, Postgres at both ends, and checks the built
+  package.
+
+### Changed
+
+- `IngestJob` is enqueued with a receipt id instead of the payload. A job enqueued by an
+  earlier version still runs.
+- `SendMessageJob` no longer raises on a transport error.
+- Media downloads no longer use a proxy named in the environment; set `config.media_proxy`.
+- Three migrations: two new tables, and a nullable `claimed_at` on
+  `instagram_connect_webhook_events`.
+
+### Known limits
+
+Host callbacks are at-most-once. Isolation between connected accounts is off until
+`account_scope` is set. The default Graph version, `v21.0`, expires on 21 January 2027: set
+`config.graph_version`. The full list is in
+[docs/PRODUCTION_READINESS_AUDIT.md](docs/PRODUCTION_READINESS_AUDIT.md).
+
 ## [0.3.18] - 2026-07-28
 
 ### Added

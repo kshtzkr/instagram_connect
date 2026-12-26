@@ -97,11 +97,29 @@ config.theme = { primary: "#0057a8", font: "Inter, system-ui, sans-serif", radiu
 
 ## Media
 
-These are defined on the configuration object with the defaults below. They are
-reserved for the inbound and outbound media handling on the roadmap and are not
-yet read by the shipped code.
+Read by the inbound media download. See
+[SECURITY_HARDENING.md](SECURITY_HARDENING.md#media-downloads).
 
-| Setting | Type | Default |
-| --- | --- | --- |
-| `media_max_bytes` | Integer | `26214400` (25 MB) |
-| `allowed_media_types` | Array | `image/jpeg`, `image/png`, `image/gif`, `image/webp`, `video/mp4`, `audio/mpeg`, `audio/aac`, `application/pdf` |
+| Setting | Type | Default | Purpose |
+| --- | --- | --- | --- |
+| `media_max_bytes` | Integer | `26214400` (25 MB) | A download is cut off once it passes this. |
+| `allowed_media_types` | Array | `image/jpeg`, `image/png`, `image/gif`, `image/webp`, `video/mp4`, `audio/mpeg`, `audio/aac`, `application/pdf` | Types kept, judged by the file's own bytes. |
+| `media_proxy` | String | `nil` | Proxy URL for media downloads. Proxies named in the environment are not used. |
+| `media_allowed_hosts` | Array | `[]` | Host names (and subdomains) media may be downloaded from. Empty means no restriction beyond the SSRF guard, which always applies. |
+
+## Access
+
+| Setting | Type | Default | Purpose |
+| --- | --- | --- | --- |
+| `account_scope` | Callable | `nil` | Run in the controller; returns the `InstagramConnect::Account` relation the signed-in operator may use. Unset, every operator the host lets in can use every connected account. |
+| `require_authentication` | Boolean | `false` | When true and no `authenticate_with` is set, the engine's screens answer 403. |
+
+## Webhooks and jobs
+
+| Setting | Type | Default | Purpose |
+| --- | --- | --- | --- |
+| `webhook_max_bytes` | Integer | `10485760` (10 MB) | Largest webhook body read. Larger answers 413. |
+| `encrypt_webhook_receipts` | `true`, `false` or `nil` | `nil` | Encryption of stored webhooks. `true` requires it and refuses the webhook without a key; `false` turns it off; `nil` encrypts whenever the host has Active Record Encryption configured. Independent of `encrypt_tokens`. |
+| `webhook_receipt_encryption_options` | Hash | `{}` | Passed to `encrypts`: `key_provider:`, `key:`, `previous:`. |
+| `webhook_receipt_retention` | Integer (seconds) or `nil` | `2592000` (30 days) | How long a webhook that could not be ingested is kept before it is purged. `nil` keeps it for ever. |
+| `queue_name` | Symbol | `:default` | The Active Job queue every job of the gem goes on. |

@@ -21,12 +21,32 @@ jobs:
       - name: Lint code for consistent style
         run: bundle exec rubocop -f github
 
+  # The gemspec allows Rails 7.1 and up on Ruby 3.1 and up. Each line here is a
+  # combination Rails itself supports, so a claim in the gemspec that is not
+  # true fails here rather than in an adopter's deploy.
   test:
     runs-on: ubuntu-latest
+    name: test (ruby ${{ matrix.ruby }}, rails ${{ matrix.rails }})
     strategy:
       fail-fast: false
       matrix:
-        ruby: [ "3.2", "3.3", "3.4" ]
+        include:
+          - { ruby: "3.1", rails: "7.1" }
+          - { ruby: "3.1", rails: "7.2" }
+          - { ruby: "3.2", rails: "7.1" }
+          - { ruby: "3.2", rails: "7.2" }
+          - { ruby: "3.2", rails: "8.0" }
+          - { ruby: "3.2", rails: "8.1" }
+          - { ruby: "3.3", rails: "7.1" }
+          - { ruby: "3.3", rails: "7.2" }
+          - { ruby: "3.3", rails: "8.0" }
+          - { ruby: "3.3", rails: "8.1" }
+          - { ruby: "3.4", rails: "7.2" }
+          - { ruby: "3.4", rails: "8.0" }
+          - { ruby: "3.4", rails: "8.1" }
+          - { ruby: "4.0", rails: "8.1" }
+    env:
+      RAILS_VERSION: ${{ matrix.rails }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v6
@@ -40,12 +60,41 @@ jobs:
       - name: Run tests
         run: bundle exec rspec --format progress
 
+      # The gate says only that coverage fell short. This says where, which is
+      # what matters when one Ruby counts lines differently from another.
+      - name: Show what the coverage gate missed
+        if: failure()
+        run: |
+          ruby -rjson -e '
+            runs = JSON.parse(File.read("coverage/.resultset.json"))
+            runs.each_value do |run|
+              run["coverage"].each do |file, cov|
+                next unless file.include?("/app/") || file.include?("/lib/instagram_connect")
+                lines = Array(cov["lines"]).each_with_index.select { |hits, _| hits == 0 }.map { |_, i| i + 1 }
+                arms = (cov["branches"] || {}).flat_map { |cond, a| a.select { |_, hits| hits == 0 }.map { |arm, _| "#{cond} => #{arm}" } }
+                next if lines.empty? && arms.empty?
+                puts file.sub("#{Dir.pwd}/", "")
+                puts "  lines never run: #{lines.join(", ")}" unless lines.empty?
+                arms.each { |arm| puts "  branch never taken: #{arm}" }
+              end
+            end'
+
   # The gem ships its own migrations into whatever database the host runs, and
   # most hosts run Postgres. The SQLite job above is the fast default so a
   # contributor needs no services; this one is what stops adapter-specific DDL
-  # in db/migrate from reaching an adopter's deploy unnoticed.
+  # in db/migrate from reaching an adopter's deploy unnoticed, and it is where
+  # the threaded concurrency specs run. Both ends of the supported range.
   test-postgres:
     runs-on: ubuntu-latest
+    name: test-postgres (ruby ${{ matrix.ruby }}, rails ${{ matrix.rails }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { ruby: "3.1", rails: "7.1" }
+          - { ruby: "3.4", rails: "8.1" }
+    env:
+      RAILS_VERSION: ${{ matrix.rails }}
     services:
       postgres:
         image: postgres:16
@@ -65,7 +114,7 @@ jobs:
       - name: Set up Ruby
         uses: ruby/setup-ruby@v1
         with:
-          ruby-version: "3.3"
+          ruby-version: ${{ matrix.ruby }}
           bundler-cache: true
 
       - name: Run tests against Postgres
@@ -75,3 +124,44 @@ jobs:
         run: |
           createdb -h localhost -U postgres instagram_connect_test
           bundle exec rspec --format progress
+
+      # The gate says only that coverage fell short. This says where, which is
+      # what matters when one Ruby counts lines differently from another.
+      - name: Show what the coverage gate missed
+        if: failure()
+        run: |
+          ruby -rjson -e '
+            runs = JSON.parse(File.read("coverage/.resultset.json"))
+            runs.each_value do |run|
+              run["coverage"].each do |file, cov|
+                next unless file.include?("/app/") || file.include?("/lib/instagram_connect")
+                lines = Array(cov["lines"]).each_with_index.select { |hits, _| hits == 0 }.map { |_, i| i + 1 }
+                arms = (cov["branches"] || {}).flat_map { |cond, a| a.select { |_, hits| hits == 0 }.map { |arm, _| "#{cond} => #{arm}" } }
+                next if lines.empty? && arms.empty?
+                puts file.sub("#{Dir.pwd}/", "")
+                puts "  lines never run: #{lines.join(", ")}" unless lines.empty?
+                arms.each { |arm| puts "  branch never taken: #{arm}" }
+              end
+            end'
+
+  # The package is what an adopter installs. Every file the engine needs has to
+  # be inside it, not merely in the repository.
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.3"
+
+      - name: Build the gem and check its contents
+        run: |
+          gem build instagram_connect.gemspec --output instagram_connect.gem
+          tar -xOf instagram_connect.gem data.tar.gz | tar -tz | sort > packaged.txt
+          git ls-files app bin config db lib | sort > expected.txt
+          missing=$(comm -23 expected.txt packaged.txt)
+          if [ -n "$missing" ]; then echo "Missing from the package:"; echo "$missing"; exit 1; fi
+          echo "$(wc -l < packaged.txt) files packaged; every file under app, bin, config, db and lib is included."

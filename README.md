@@ -351,13 +351,24 @@ programming errors still raise; only API-level failures come back as a failed
 
 ## Background jobs
 
-Three jobs do the asynchronous work. All use Active Job, so they run on whatever
-backend your app configures.
+All use Active Job, so they run on whatever backend your app configures, on the
+queue named by `config.queue_name` (`:default` unless you change it).
 
-- `InstagramConnect::IngestJob` — persists a verified webhook payload off the
-  request path.
-- `InstagramConnect::SendMessageJob` — sends one pending outbound message exactly
-  once, enforcing the messaging window.
+- `InstagramConnect::IngestJob` — banks a stored webhook delivery off the
+  request path. The delivery is written to the database before the webhook is
+  acknowledged, so a lost job does not lose it.
+- `InstagramConnect::SendMessageJob` — sends one pending outbound message at
+  most once, enforcing the messaging window. Meta offers no way to make a send
+  safe to repeat, so a send whose answer is lost is marked `stalled` rather than
+  retried; Meta's echo settles it if the message was delivered.
+- `InstagramConnect::ReplayEventsJob` — recovers deliveries whose job never
+  finished and retries failed events. **Schedule it every 5 minutes.**
+- `InstagramConnect::StaleSendsJob` — fails messages a dead worker left
+  `sending`. **Schedule it every 10 minutes.**
+
+The gem schedules nothing itself. What has to run, how often, and what stops if
+it does not is in [docs/PRODUCTION_OPERATIONS.md](docs/PRODUCTION_OPERATIONS.md).
+
 - `InstagramConnect::RefreshTokensJob` — refreshes tokens for active accounts
   before they expire. One account's failure does not abort the batch, and
   accounts on the Facebook Login path (non-expiring tokens) are a no-op. Schedule
@@ -483,6 +494,26 @@ Bug reports and pull requests are welcome. Please read
 [CONTRIBUTING.md](CONTRIBUTING.md) and the
 [Code of Conduct](CODE_OF_CONDUCT.md). Contributions must pass CI (RSpec and
 RuboCop) and keep coverage at 100%.
+
+## Running in production
+
+Read these before taking real customers:
+
+- [Production architecture](docs/PRODUCTION_ARCHITECTURE.md) — how a webhook
+  and a reply survive a dead worker, a lost job or a lost answer from Meta, and
+  where the guarantees stop.
+- [Production operations](docs/PRODUCTION_OPERATIONS.md) — the jobs you have to
+  schedule, how to tell recovery is running, and runbooks.
+- [Security hardening](docs/SECURITY_HARDENING.md) — what is enforced, what is
+  off until you configure it (isolation between connected accounts, for one),
+  and the encryption contract.
+- [Upgrade guide](docs/UPGRADE_GUIDE.md) — moving from 0.3.x.
+- [Production readiness audit](docs/PRODUCTION_READINESS_AUDIT.md) — every
+  finding, what was done about it, and what is still outstanding.
+
+`InstagramConnect::Doctor.production` lists what a production install should
+check, and `InstagramConnect.recovery_status` says what is waiting on the
+recovery jobs.
 
 ## Security
 

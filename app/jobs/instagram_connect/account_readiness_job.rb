@@ -24,8 +24,6 @@ module InstagramConnect
   # track what Ingest can actually parse. Maintained separately, the two drift
   # and the host silently receives events it drops.
   class AccountReadinessJob < ApplicationJob
-    queue_as :default
-
     HTTP_TIMEOUT = 15
 
     # What we ask Meta to deliver to the webhook endpoint.
@@ -165,8 +163,7 @@ module InstagramConnect
     end
 
     def parse(response, path)
-      body = response.parsed_response
-      body = {} unless body.is_a?(Hash)
+      body = Client.parse_body(response)
       raise "Graph #{path} failed: HTTP #{response.code} #{body.dig('error', 'message')}" unless response.success?
 
       body

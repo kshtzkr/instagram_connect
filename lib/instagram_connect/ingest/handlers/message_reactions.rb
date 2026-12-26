@@ -64,7 +64,7 @@ module InstagramConnect
         end
 
         def message
-          @message ||= InstagramConnect::Message.find_by(ig_message_id: mid)
+          @message ||= InstagramConnect::Message.find_by(account_id: account.id, ig_message_id: mid)
         end
 
         def conversation

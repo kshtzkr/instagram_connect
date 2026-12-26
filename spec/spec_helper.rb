@@ -33,6 +33,14 @@ RSpec.configure do |config|
     c.syntax = :expect
   end
 
+  # Media downloads resolve the host before connecting. Specs have no DNS, so
+  # every name answers with one public address unless an example says otherwise.
+  config.before do
+    if defined?(InstagramConnect::Media::SafeFetch)
+      InstagramConnect::Media::SafeFetch.resolver = ->(_host) { [ "93.184.216.34" ] }
+    end
+  end
+
   # Every spec starts from a pristine configuration singleton.
   config.after do
     InstagramConnect.reset! if defined?(InstagramConnect) && InstagramConnect.respond_to?(:reset!)

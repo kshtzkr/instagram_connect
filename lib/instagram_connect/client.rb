@@ -1,3 +1,4 @@
+require "json"
 require "httparty"
 
 module InstagramConnect
@@ -269,13 +270,16 @@ module InstagramConnect
       Result.ok(data: { "data" => records })
     end
 
+    # The token goes to this account's Graph host and nowhere else: a URL on
+    # any other host, or a redirect to one, is fetched without it.
     def fetch_media_binary(url:)
-      response = HTTParty.get(url, headers: bearer, timeout: TIMEOUT, follow_redirects: true)
-      unless response.success?
-        return Result.error("media fetch failed: HTTP #{response.code}", error_code: response.code)
+      response = Media::SafeFetch.call(url, max_bytes: config.media_max_bytes, headers: bearer,
+                                            headers_for: URI.parse(strategy.graph_host).host, config: config)
+      unless response.ok?
+        return Result.error("media fetch failed: #{response.error}", error_code: response.status)
       end
-      body = response.body.to_s
-      Result.ok(data: { body: body, mime: response.headers["content-type"], size: body.bytesize })
+
+      Result.ok(data: { body: response.body, mime: response.content_type, size: response.body.bytesize })
     end
 
     private
@@ -331,9 +335,16 @@ module InstagramConnect
       { "Authorization" => "Bearer #{access_token}" }
     end
 
+    # Parsed here rather than through HTTParty: its parser passes an option
+    # that json 3 rejects, which turned every Graph call into an ArgumentError.
+    def self.parse_body(response)
+      Hash.try_convert(JSON.parse(response.body.to_s)) || {}
+    rescue JSON::ParserError
+      {}
+    end
+
     def parse(response)
-      data = response.parsed_response
-      data = {} unless data.is_a?(Hash)
+      data = self.class.parse_body(response)
       usage = Usage.from_headers(response.headers)
       if response.success?
         Result.ok(id: data["message_id"] || data["id"], data: data, usage: usage)

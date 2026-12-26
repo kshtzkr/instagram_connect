@@ -1,4 +1,4 @@
-class AddChildrenToInstagramConnectMedia < ActiveRecord::Migration[8.0]
+class AddChildrenToInstagramConnectMedia < ActiveRecord::Migration[7.1]
   # The slides of a carousel post, as Meta returns them: an array of
   # {id, media_type, media_url, thumbnail_url} hashes. json, not jsonb,
   # because the gem runs on sqlite too. if_not_exists so a host that ran a

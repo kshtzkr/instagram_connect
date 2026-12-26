@@ -11,8 +11,6 @@ module InstagramConnect
   # The host attaches the file however it likes (Active Storage, a Tempfile);
   # this job only needs something that responds to #open or #path.
   class UploadAttachmentJob < ApplicationJob
-    queue_as :default
-
     # Meta's own ceilings, stated here so a file that cannot possibly work is
     # refused before it costs an upload.
     SIZE_LIMITS = { "image" => 8.megabytes, "video" => 25.megabytes,

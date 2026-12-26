@@ -20,9 +20,15 @@ module InstagramConnect
 
       def call(payload)
         summary = Summary.new
+        @unbanked = nil
         Array(payload && payload["entry"]).each do |entry|
           process_entry(payload, entry, summary)
         end
+        # An event the ledger could not store is not on it, so this delivery
+        # is not fully ingested and the caller has to know. Raised only now,
+        # after every other event has had its turn.
+        raise @unbanked if @unbanked
+
         summary
       end
 
@@ -40,6 +46,8 @@ module InstagramConnect
             account: account, object: payload["object"], field: field, event: event,
             entry_id: entry_id, entry_time: occurred_at, summary: summary
           )
+        rescue StandardError => e
+          @unbanked ||= e
         end
       end
 
@@ -95,9 +103,11 @@ module InstagramConnect
         )
         handler = handler_class.new(envelope)
         subject = handler.call
-        record.mark_processed!(subject)
+        won = record.mark_processed!(subject)
         summary.count(field)
-        deliver(handler.notification, summary)
+        # Only the runner that finished the event tells the host. A replay that
+        # got there first has already decided whether to.
+        deliver(handler.notification, summary) if won
       rescue StandardError => e
         record.mark_failed!(e)
         summary.failed += 1

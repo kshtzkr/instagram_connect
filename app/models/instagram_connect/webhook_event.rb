@@ -5,6 +5,9 @@ module InstagramConnect
     self.table_name = "instagram_connect_webhook_events"
 
     STATUSES = %w[pending processed unhandled failed].freeze
+    # How long a runner may hold an event. A claim older than this belongs to
+    # a worker that died, and the event may be taken again.
+    LEASE = 15 * 60
 
     belongs_to :account, class_name: "InstagramConnect::Account", optional: true
     belongs_to :subject, polymorphic: true, optional: true
@@ -16,6 +19,8 @@ module InstagramConnect
     scope :replayable, -> { where(status: %w[pending unhandled failed]) }
     scope :for_field, ->(field) { where(field: field) }
     scope :chronological, -> { order(:occurred_at, :id) }
+    # Not in another runner's hands right now.
+    scope :unclaimed, -> { where("claimed_at IS NULL OR claimed_at < ?", Time.current - LEASE) }
 
     # Claims an event for processing, or returns nil if this exact event was
     # already delivered. Meta retries webhooks it considers unacknowledged, so
@@ -32,6 +37,8 @@ module InstagramConnect
         entry_id: entry_id,
         occurred_at: occurred_at,
         received_at: Time.current,
+        # Held by the runner that banked it until it marks the outcome.
+        claimed_at: Time.current,
         handler: handler,
         payload: payload,
         status: "pending"
@@ -40,21 +47,40 @@ module InstagramConnect
       nil
     end
 
+    # A conditional transition. Returns true only to the runner that moved the
+    # event out of a non-processed state, so when the live job and a replay
+    # finish the same event, exactly one of them goes on to tell the host.
     def mark_processed!(subject = nil)
-      update!(status: "processed", processed_at: Time.current, subject: subject)
+      now = Time.current
+      won = self.class.where(id: id).where.not(status: "processed").update_all(
+        status: "processed", processed_at: now, updated_at: now, claimed_at: nil,
+        subject_type: subject&.class&.polymorphic_name, subject_id: subject&.id
+      ) == 1
+      reload
+      won
     end
 
     # Recorded, not dropped: a field the gem does not parse yet is still worth
     # keeping, because replaying it later is the only way to recover events Meta
     # will never send again.
     def mark_unhandled!
-      update!(status: "unhandled", processed_at: Time.current)
+      update!(status: "unhandled", processed_at: Time.current, claimed_at: nil)
+    end
+
+    # Takes the event for this runner and counts the attempt, or returns false
+    # when another runner holds it or it is already processed. One conditional
+    # UPDATE, so any number of replay runs can reach for the same row.
+    def claim!
+      now = Time.current
+      self.class.unclaimed.where(id: id).where.not(status: "processed")
+          .update_all([ "claimed_at = ?, attempts = attempts + 1", now ]) == 1
     end
 
     def mark_failed!(error)
       update!(
         status: "failed",
         processed_at: Time.current,
+        claimed_at: nil,
         error_class: error.class.name,
         error_message: error.message.to_s.truncate(1000)
       )

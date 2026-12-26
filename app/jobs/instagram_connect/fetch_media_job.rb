@@ -11,13 +11,14 @@ module InstagramConnect
   # placeholder, and one that never resolves is worse than an honest "this file
   # is no longer available".
   class FetchMediaJob < ApplicationJob
-    queue_as :default
-
     TIMEOUT = 30
-    TRANSPORT_ERRORS = [
+    # Every network failure, not a chosen few: a TLS error or an unreachable
+    # network is as likely to pass as a timeout, and the link cannot be
+    # fetched again once this job gives up.
+    TRANSPORT_ERRORS = ([
       Errno::ECONNRESET, Errno::ECONNREFUSED, Errno::EHOSTUNREACH, Errno::ETIMEDOUT,
       Net::OpenTimeout, Net::ReadTimeout, SocketError, IOError
-    ].freeze
+    ] + InstagramConnect::CONNECT_ERRORS + InstagramConnect::TRANSPORT_ERRORS).uniq.freeze
 
     retry_on(*TRANSPORT_ERRORS, attempts: 3, wait: :polynomially_longer) do |job, error|
       exhausted(job.arguments.first, error)
@@ -47,17 +48,19 @@ module InstagramConnect
     private
 
     def fetch_into(attachment)
-      response = HTTParty.get(attachment.source_url, timeout: TIMEOUT, follow_redirects: true)
-      unless response.success?
+      # The URL came in a webhook, so it is fetched under the SSRF guard.
+      response = Media::SafeFetch.call(attachment.source_url,
+                                       max_bytes: InstagramConnect.configuration.media_max_bytes)
+      unless response.ok?
         # An expired CDN link is the common case and no amount of retrying
-        # fixes it, so this is terminal rather than raised.
-        attachment.mark_unavailable!("http_#{response.code}")
+        # fixes it, so this — like a refused URL — is terminal, not raised.
+        attachment.mark_unavailable!(response.error)
         return
       end
 
       verdict = Media::Attaching.evaluate(
         body: response.body,
-        declared_mime: response.headers["content-type"],
+        declared_mime: response.content_type,
         filename: attachment.filename
       )
 
@@ -66,6 +69,12 @@ module InstagramConnect
       else
         attachment.mark_unavailable!(verdict.error)
       end
+    rescue *TRANSPORT_ERRORS
+      raise # retried by retry_on, then marked unavailable when retries run out
+    rescue StandardError => e
+      # Anything else (storage refusing the file, say) would otherwise leave
+      # the attachment pending for ever, a placeholder that never resolves.
+      attachment.mark_unavailable!("error:#{e.class.name}")
     ensure
       refresh_message_media_status(attachment)
     end

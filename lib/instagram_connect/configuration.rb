@@ -37,7 +37,11 @@ module InstagramConnect
                   :parent_controller, :authenticate_with, :current_user_id_resolver,
                   :on_message, :on_comment, :on_postback,
                   :logger, :default_per_page, :inherit_host_layout,
-                  :media_max_bytes, :allowed_media_types, :after_connect_redirect
+                  :media_max_bytes, :allowed_media_types, :after_connect_redirect,
+                  :webhook_max_bytes, :encrypt_webhook_receipts,
+                  :webhook_receipt_encryption_options, :webhook_receipt_retention,
+                  :require_authentication, :account_scope,
+                  :media_proxy, :media_allowed_hosts, :queue_name
     attr_reader :auth_path
     attr_writer :theme
 
@@ -61,11 +65,22 @@ module InstagramConnect
       @encrypt_tokens = true
       @parent_controller = "::ApplicationController"
       @authenticate_with = nil
+      # Refuse every engine screen when no authenticate_with hook is set. Off
+      # by default: a host may authenticate in its parent controller instead.
+      @require_authentication = false
+      # Which connected accounts the signed-in operator may use: a callable run
+      # in the controller, returning an Account relation. Unset, every operator
+      # the host lets in can use every account — set it for multi-account
+      # isolation.
+      @account_scope = nil
       @current_user_id_resolver = -> { respond_to?(:current_user) && current_user ? current_user.id : nil }
       @on_message = nil
       @on_comment = nil
       @on_postback = nil
       @logger = Logger.new($stdout)
+      # The Active Job queue the gem's jobs go on. The host's workers must
+      # serve it.
+      @queue_name = :default
       @default_per_page = 25
       # Default false: the gem renders in its own self-contained layout (its own
       # chrome + styles), like an admin engine. Set true to render inside the
@@ -75,7 +90,25 @@ module InstagramConnect
       @theme = {}
       # Where the OAuth callback redirects after connecting an account.
       @after_connect_redirect = "/"
+      # The largest webhook body the endpoint will read. Meta batches at most
+      # 1000 small events, so this is far above anything genuine.
+      @webhook_max_bytes = 10 * 1024 * 1024
+      # Stored webhooks awaiting ingest. nil encrypts them whenever the host has
+      # Active Record Encryption configured; true requires it; false turns it
+      # off. Independent of encrypt_tokens. See ReceiptEncryption.
+      @encrypt_webhook_receipts = nil
+      @webhook_receipt_encryption_options = {}
+      # How long a webhook that could not be ingested is kept, message text
+      # included, before it is purged. In seconds; nil keeps it for ever.
+      @webhook_receipt_retention = 30 * 24 * 60 * 60
       @media_max_bytes = 25 * 1024 * 1024
+      # Inbound media is fetched directly, never through a proxy named in the
+      # environment. A host that must egress through one names it here.
+      @media_proxy = nil
+      # Host names (and their subdomains) media may be downloaded from. Empty
+      # means no such restriction; the network-level guard in Media::SafeFetch
+      # applies either way.
+      @media_allowed_hosts = []
       @allowed_media_types = %w[
         image/jpeg image/png image/gif image/webp
         video/mp4 audio/mpeg audio/aac application/pdf
