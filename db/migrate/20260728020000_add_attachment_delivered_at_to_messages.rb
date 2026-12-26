@@ -1,4 +1,4 @@
-class AddAttachmentDeliveredAtToMessages < ActiveRecord::Migration[8.0]
+class AddAttachmentDeliveredAtToMessages < ActiveRecord::Migration[7.1]
   # The resume cursor for the attachment half of a send, mirroring
   # delivered_parts_count for the text half: a worker killed between the
   # attachment and the text must not send the photo twice.
