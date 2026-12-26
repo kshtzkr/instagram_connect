@@ -93,10 +93,14 @@ module InstagramConnect
   end
 end
 
+# Both markers: SimpleCov before 1.0 (what Ruby 3.1 resolves) knows only the
+# second.
 # simplecov:disable
+# :nocov:
 if defined?(Rails::Engine)
   require_relative "instagram_connect/engine"
 elsif defined?(Rails::Railtie)
   require_relative "instagram_connect/railtie"
 end
+# :nocov:
 # simplecov:enable

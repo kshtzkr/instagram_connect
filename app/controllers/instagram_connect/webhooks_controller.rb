@@ -9,9 +9,11 @@ module InstagramConnect
     # Rails 8 ships `rate_limit`; on 7.1 it's absent, so guard it. The false
     # branch can't execute under a Rails 8 test run.
     # simplecov:disable
+    # :nocov:
     if respond_to?(:rate_limit)
       rate_limit to: 300, within: 1.minute, by: -> { request.remote_ip }, name: "instagram_connect_webhook"
     end
+    # :nocov:
     # simplecov:enable
 
     # GET — Meta's subscription verification handshake.
