@@ -24,8 +24,6 @@ module InstagramConnect
   # track what Ingest can actually parse. Maintained separately, the two drift
   # and the host silently receives events it drops.
   class AccountReadinessJob < ApplicationJob
-    queue_as :default
-
     HTTP_TIMEOUT = 15
 
     # What we ask Meta to deliver to the webhook endpoint.

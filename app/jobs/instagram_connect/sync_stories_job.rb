@@ -8,8 +8,6 @@ module InstagramConnect
   #
   # Safe to re-run: MediaItem.record upserts on (account, ig_media_id).
   class SyncStoriesJob < ApplicationJob
-    queue_as :default
-
     # Hosts enqueue this from screens; the cache key stops a busy screen
     # enqueueing it once per page view.
     THROTTLE = 10.minutes

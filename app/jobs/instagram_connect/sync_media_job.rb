@@ -11,8 +11,6 @@ module InstagramConnect
   #
   # Safe to re-run: MediaItem.record upserts on (account, ig_media_id).
   class SyncMediaJob < ApplicationJob
-    queue_as :default
-
     # Hosts enqueue this from screens; the cache key stops a busy inbox
     # enqueueing it once per page view.
     THROTTLE = 10.minutes

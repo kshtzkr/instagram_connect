@@ -18,8 +18,6 @@ module InstagramConnect
   # once: handlers write through the same upserts and unique indexes the live
   # path uses, and every row is taken with a conditional update.
   class ReplayEventsJob < ApplicationJob
-    queue_as :default
-
     # A pending event younger than this may still be in the live job's hands.
     PENDING_GRACE = 5 * 60
     # Past this age a recovered event is history, not news for the host.

@@ -4,8 +4,6 @@ module InstagramConnect
   # aborts the batch. Accounts on a non-expiring path (Facebook-Login) simply
   # keep their token — refresh_token there is a no-op.
   class RefreshTokensJob < ApplicationJob
-    queue_as :default
-
     DEFAULT_WINDOW = 7 * 24 * 60 * 60 # seconds
 
     def perform(within: DEFAULT_WINDOW)

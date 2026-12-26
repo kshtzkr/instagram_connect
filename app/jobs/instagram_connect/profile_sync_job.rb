@@ -10,8 +10,6 @@ module InstagramConnect
   # display name changes rarely, and every refetch spends budget that inbound
   # message handling needs more.
   class ProfileSyncJob < ApplicationJob
-    queue_as :default
-
     RESYNC_AFTER = 7.days
 
     def perform(account_id: nil, conversation_id: nil)

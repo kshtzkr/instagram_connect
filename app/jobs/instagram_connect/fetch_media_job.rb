@@ -11,8 +11,6 @@ module InstagramConnect
   # placeholder, and one that never resolves is worse than an honest "this file
   # is no longer available".
   class FetchMediaJob < ApplicationJob
-    queue_as :default
-
     TIMEOUT = 30
     TRANSPORT_ERRORS = [
       Errno::ECONNRESET, Errno::ECONNREFUSED, Errno::EHOSTUNREACH, Errno::ETIMEDOUT,

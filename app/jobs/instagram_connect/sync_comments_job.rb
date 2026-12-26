@@ -8,8 +8,6 @@ module InstagramConnect
   # Meta is the source of truth for hidden: a comment hidden from the app on
   # the phone arrives hidden here, and one unhidden there un-hides here.
   class SyncCommentsJob < ApplicationJob
-    queue_as :default
-
     THROTTLE = 10.minutes
 
     # Only fields Meta documents for INSTAGRAM comments. from{...} and

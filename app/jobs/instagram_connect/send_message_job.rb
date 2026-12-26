@@ -12,8 +12,6 @@ module InstagramConnect
   # way to learn what happened is the echo it delivers over the webhook, and
   # that row is what the echo is matched against.
   class SendMessageJob < ApplicationJob
-    queue_as :default
-
     STALLED = "Send stalled: Instagram may already have received this. " \
               "Check the thread before retrying.".freeze
     NOT_SENT = "Instagram could not be reached, so nothing was sent.".freeze

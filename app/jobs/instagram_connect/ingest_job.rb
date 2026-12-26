@@ -6,7 +6,6 @@ module InstagramConnect
   # shape versions before 0.4 enqueued, and is still run as it always was so a
   # deploy does not strand jobs already queued.
   class IngestJob < ApplicationJob
-    queue_as :default
     # Old-shape jobs carry customer messages in their arguments.
     self.log_arguments = false
 

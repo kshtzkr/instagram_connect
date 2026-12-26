@@ -10,8 +10,6 @@ module InstagramConnect
   # Safe to re-run. Threads are located by igsid and messages are deduped on
   # ig_message_id, so a second pass updates rather than duplicates.
   class SyncConversationsJob < ApplicationJob
-    queue_as :default
-
     def perform(account_id)
       account = Account.find_by(id: account_id)
       return if account.nil? || !account.active?

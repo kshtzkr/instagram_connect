@@ -41,7 +41,7 @@ module InstagramConnect
                   :webhook_max_bytes, :encrypt_webhook_receipts,
                   :webhook_receipt_encryption_options, :webhook_receipt_retention,
                   :require_authentication, :account_scope,
-                  :media_proxy, :media_allowed_hosts
+                  :media_proxy, :media_allowed_hosts, :queue_name
     attr_reader :auth_path
     attr_writer :theme
 
@@ -78,6 +78,9 @@ module InstagramConnect
       @on_comment = nil
       @on_postback = nil
       @logger = Logger.new($stdout)
+      # The Active Job queue the gem's jobs go on. The host's workers must
+      # serve it.
+      @queue_name = :default
       @default_per_page = 25
       # Default false: the gem renders in its own self-contained layout (its own
       # chrome + styles), like an admin engine. Set true to render inside the

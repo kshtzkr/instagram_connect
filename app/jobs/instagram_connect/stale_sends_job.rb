@@ -15,8 +15,6 @@ module InstagramConnect
   # Meta's echo for it arrives, before or after, the message is marked sent.
   # Safe to run from several processes at once; the write is conditional.
   class StaleSendsJob < ApplicationJob
-    queue_as :default
-
     def perform
       Message.stale_sending.find_each do |message|
         stalled = Message.stale_sending.where(id: message.id).update_all(
