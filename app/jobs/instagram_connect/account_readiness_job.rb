@@ -165,8 +165,7 @@ module InstagramConnect
     end
 
     def parse(response, path)
-      body = response.parsed_response
-      body = {} unless body.is_a?(Hash)
+      body = Client.parse_body(response)
       raise "Graph #{path} failed: HTTP #{response.code} #{body.dig('error', 'message')}" unless response.success?
 
       body

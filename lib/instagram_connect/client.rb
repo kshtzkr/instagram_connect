@@ -1,3 +1,4 @@
+require "json"
 require "httparty"
 
 module InstagramConnect
@@ -331,9 +332,16 @@ module InstagramConnect
       { "Authorization" => "Bearer #{access_token}" }
     end
 
+    # Parsed here rather than through HTTParty: its parser passes an option
+    # that json 3 rejects, which turned every Graph call into an ArgumentError.
+    def self.parse_body(response)
+      Hash.try_convert(JSON.parse(response.body.to_s)) || {}
+    rescue JSON::ParserError
+      {}
+    end
+
     def parse(response)
-      data = response.parsed_response
-      data = {} unless data.is_a?(Hash)
+      data = self.class.parse_body(response)
       usage = Usage.from_headers(response.headers)
       if response.success?
         Result.ok(id: data["message_id"] || data["id"], data: data, usage: usage)
