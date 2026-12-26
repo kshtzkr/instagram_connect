@@ -18,7 +18,8 @@ module InstagramConnect
   # once: handlers write through the same upserts and unique indexes the live
   # path uses, and every row is taken with a conditional update.
   class ReplayEventsJob < ApplicationJob
-    # A pending event younger than this may still be in the live job's hands.
+    # A pending event with no claim on it was banked by a version before 0.4,
+    # which may still be working on it. It is left alone for this long.
     PENDING_GRACE = 5 * 60
     # Past this age a recovered event is history, not news for the host.
     CALLBACK_WINDOW = 24 * 60 * 60
@@ -46,14 +47,15 @@ module InstagramConnect
     # exists. The rest stay banked, and no longer fill the batch ahead of rows
     # that can.
     def workable
-      WebhookEvent.replayable
+      WebhookEvent.replayable.unclaimed
                   .where(field: Ingest::Registry.handled_fields)
                   .where(account_id: Account.select(:id))
-                  .where("status <> 'pending' OR received_at < ?", Time.current - PENDING_GRACE)
+                  .where("claimed_at IS NOT NULL OR status <> 'pending' OR received_at < ?",
+                         Time.current - PENDING_GRACE)
     end
 
     def replay(event, configuration)
-      return unless take(event)
+      return unless event.claim!
 
       started_at = Time.current
       envelope = Ingest::Envelope.new(
@@ -72,13 +74,6 @@ module InstagramConnect
         "[InstagramConnect] replay failed for event=#{event.id} field=#{event.field}: " \
         "#{e.class}: #{e.message}"
       )
-    end
-
-    # Counts the attempt and, in the same statement, makes sure no other replay
-    # run has taken this row since it was read.
-    def take(event)
-      WebhookEvent.where(id: event.id, attempts: event.attempts)
-                  .update_all("attempts = attempts + 1") == 1
     end
 
     # The host callback, at most once and only when it is still news: an event

@@ -216,14 +216,71 @@ RSpec.describe InstagramConnect::ReplayEventsJob, "recovery" do
       expect(messages).to be_empty
     end
 
-    it "takes a pending event once it has sat for five minutes" do
+    it "takes a pending event whose runner died, once its claim is fifteen minutes old" do
       event = bank(field: "messages", key: "m15", payload: dm("m15"), status: "pending")
-      event.update_columns(received_at: 6.minutes.ago)
+      event.update_columns(claimed_at: 16.minutes.ago)
 
       described_class.perform_now
 
       expect(event.reload.status).to eq("processed")
+      expect(event.claimed_at).to be_nil
       expect(messages).to eq([ "m15" ])
+    end
+
+    it "leaves alone for five minutes a pending event a version before 0.4 banked, which carries no claim" do
+      event = bank(field: "messages", key: "m16", payload: dm("m16"), status: "pending")
+      event.update_columns(claimed_at: nil)
+
+      described_class.perform_now
+      expect(event.reload.status).to eq("pending")
+
+      event.update_columns(received_at: 6.minutes.ago)
+      described_class.perform_now
+      expect(event.reload.status).to eq("processed")
+    end
+  end
+
+  describe "the claim on an event" do
+    def claimed(**attrs)
+      bank(field: "messages", key: SecureRandom.hex(4), payload: dm("x"), status: "pending").tap do |event|
+        event.update_columns(**attrs) if attrs.any?
+      end
+    end
+
+    it "is held from the moment the event is banked" do
+      expect(claimed.claimed_at).to be_within(5.seconds).of(Time.current)
+    end
+
+    it "is refused while another runner holds it" do
+      expect(claimed.claim!).to be(false)
+    end
+
+    it "is given once the holder's lease has run out, and counts the attempt" do
+      event = claimed(claimed_at: 16.minutes.ago)
+
+      expect(event.claim!).to be(true)
+      expect(event.reload.attempts).to eq(1)
+    end
+
+    it "is given to exactly one of two runners" do
+      event = claimed(claimed_at: nil)
+      rival = InstagramConnect::WebhookEvent.find(event.id)
+
+      expect(event.claim!).to be(true)
+      expect(rival.claim!).to be(false)
+    end
+
+    it "is never given for an event that is already processed" do
+      event = claimed(claimed_at: nil)
+      event.mark_processed!
+
+      expect(event.claim!).to be(false)
+    end
+
+    it "is released when the event is processed, fails, or turns out unhandled" do
+      expect(claimed.tap(&:mark_processed!).claimed_at).to be_nil
+      expect(claimed.tap { |e| e.mark_failed!(StandardError.new("no")) }.claimed_at).to be_nil
+      expect(claimed.tap(&:mark_unhandled!).claimed_at).to be_nil
     end
   end
 end
