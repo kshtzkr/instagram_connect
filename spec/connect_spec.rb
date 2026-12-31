@@ -75,7 +75,8 @@ RSpec.describe InstagramConnect::Connect do
     # the listing. Linking only the first left every other account unlinked.
     it "links every granted Page's Instagram account, listed or not" do
       InstagramConnect::Account.create!(ig_user_id: "IGBIZ1", auth_path: "facebook_login",
-                                        access_token: "stale", page_access_token: "dead", needs_reconnect: true)
+                                        access_token: "stale", page_access_token: "dead",
+                                        needs_reconnect: true, readiness_error: "no Page token")
       stub_request(:get, "https://graph.facebook.com/v21.0/me/accounts")
         .with(query: hash_including({}))
         .to_return(status: 200, body: { data: [
@@ -96,8 +97,9 @@ RSpec.describe InstagramConnect::Connect do
       account = described_class.call(code: "code", redirect_uri: "r", config: config(auth_path: :facebook_login))
 
       expect(account.ig_user_id).to eq("IGBIZ1")
-      expect(InstagramConnect::Account.order(:ig_user_id).map { |a| [ a.username, a.page_id, a.page_access_token, a.needs_reconnect ] })
-        .to eq([ [ "first", "PAGE1", "page-1", false ], [ "third", "PAGE3", "page-3", false ] ])
+      expect(InstagramConnect::Account.order(:ig_user_id).map { |a| [ a.username, a.page_id, a.page_access_token ] })
+        .to eq([ %w[first PAGE1 page-1], %w[third PAGE3 page-3] ])
+      expect(InstagramConnect::Account.pluck(:needs_reconnect, :readiness_error, :token_expires_at).uniq).to eq([ [ false, nil, nil ] ])
       expect(InstagramConnect::SyncMediaJob).to have_been_enqueued.twice
     end
 

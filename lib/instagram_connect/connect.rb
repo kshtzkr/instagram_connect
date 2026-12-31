@@ -26,10 +26,12 @@ module InstagramConnect
       account.assign_attributes(
         auth_path: @config.auth_path.to_s,
         access_token: data[:access_token],
-        token_expires_at: data[:expires_at],
+        # A Page token does not expire; the user token's date would be wrong here.
+        token_expires_at: (data[:expires_at] unless identity[:page_access_token]),
         page_id: identity[:page_id],
         active: true,
-        needs_reconnect: false
+        needs_reconnect: false,
+        readiness_error: nil
       )
       # The Page token outranks access_token, so a dead one left here would
       # outlive the reconnect meant to replace it.
