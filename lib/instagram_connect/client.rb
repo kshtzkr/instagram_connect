@@ -184,7 +184,7 @@ module InstagramConnect
     # FB-Login only: the Pages this user administers, with their linked IG
     # business account — used to resolve the account identity after OAuth.
     def list_pages
-      get("/me/accounts", { fields: "id,name,access_token,instagram_business_account" })
+      get("/me/accounts", { fields: "id,name,access_token,instagram_business_account{id,username}" })
     end
 
     # Threads that already exist on the account. Webhooks only ever tell us about
@@ -222,7 +222,7 @@ module InstagramConnect
     # granted through the Login-for-Business asset picker is readable here while
     # absent from the listing.
     def page(page_id)
-      get("/#{page_id}", { fields: "id,name,access_token,instagram_business_account" })
+      get("/#{page_id}", { fields: "id,name,access_token,instagram_business_account{id,username}" })
     end
 
     # The asset ids this token actually carries, from Meta's own record of the

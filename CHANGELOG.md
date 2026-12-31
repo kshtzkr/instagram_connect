@@ -6,6 +6,20 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.3.19] - 2026-12-31
+
+### Fixed
+
+- **One Connect links every Instagram account the consent covers.** Only the first Page with an
+  Instagram account was saved, so a second account could never be linked with the same login.
+  Accounts the consent leaves out are not touched. `Connect.call` still returns one account.
+- **Reconnecting replaces the Page token.** The old one was kept and outranks the new user token,
+  so an account whose Page token had died stayed dead after a reconnect.
+
+### Changed
+
+- Connecting stores the account's handle and queues a full media sync beside the conversation sync.
+
 ## [0.3.18] - 2026-07-28
 
 ### Added

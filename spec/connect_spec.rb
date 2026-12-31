@@ -61,11 +61,44 @@ RSpec.describe InstagramConnect::Connect do
         .to_return(status: 200, body: {
           data: [ { id: "PAGE1", instagram_business_account: { id: "IGBIZ1" } } ]
         }.to_json, headers: json)
+      stub_request(:get, "https://graph.facebook.com/v21.0/debug_token")
+        .with(query: hash_including({}))
+        .to_return(status: 200, body: { data: {} }.to_json, headers: json)
 
       account = described_class.call(code: "code", redirect_uri: "r", config: config(auth_path: :facebook_login))
 
       expect(account.ig_user_id).to eq("IGBIZ1")
       expect(account.page_id).to eq("PAGE1")
+    end
+
+    # One consent can carry several Pages, and one of them may be missing from
+    # the listing. Linking only the first left every other account unlinked.
+    it "links every granted Page's Instagram account, listed or not" do
+      InstagramConnect::Account.create!(ig_user_id: "IGBIZ1", auth_path: "facebook_login",
+                                        access_token: "stale", page_access_token: "dead", needs_reconnect: true)
+      stub_request(:get, "https://graph.facebook.com/v21.0/me/accounts")
+        .with(query: hash_including({}))
+        .to_return(status: 200, body: { data: [
+          { id: "PAGE1", access_token: "page-1", instagram_business_account: { id: "IGBIZ1", username: "first" } },
+          { id: "PAGE2" }
+        ] }.to_json, headers: json)
+      stub_request(:get, "https://graph.facebook.com/v21.0/debug_token")
+        .with(query: hash_including({}))
+        .to_return(status: 200, body: {
+          data: { granular_scopes: [ { scope: "pages_show_list", target_ids: %w[PAGE1 PAGE3] } ] }
+        }.to_json, headers: json)
+      stub_request(:get, "https://graph.facebook.com/v21.0/PAGE3")
+        .with(query: hash_including({}))
+        .to_return(status: 200, body: {
+          id: "PAGE3", access_token: "page-3", instagram_business_account: { id: "IGBIZ3", username: "third" }
+        }.to_json, headers: json)
+
+      account = described_class.call(code: "code", redirect_uri: "r", config: config(auth_path: :facebook_login))
+
+      expect(account.ig_user_id).to eq("IGBIZ1")
+      expect(InstagramConnect::Account.order(:ig_user_id).map { |a| [ a.username, a.page_id, a.page_access_token, a.needs_reconnect ] })
+        .to eq([ [ "first", "PAGE1", "page-1", false ], [ "third", "PAGE3", "page-3", false ] ])
+      expect(InstagramConnect::SyncMediaJob).to have_been_enqueued.twice
     end
 
     # /me/accounts lists only the Pages a token may enumerate. A Page granted
