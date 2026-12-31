@@ -32,6 +32,16 @@ RSpec.describe InstagramConnect::Ingest::Dispatcher do
     expect(event.handler).to eq("InstagramConnect::Ingest::Handlers::Messages")
   end
 
+  # Meta keeps delivering for a while after a host unlinks an account.
+  it "keeps nothing for an unlinked account" do
+    account.update!(active: false)
+
+    run(dm(mid: "m1"))
+
+    expect(InstagramConnect::Message.count).to eq(0)
+    expect(InstagramConnect::WebhookEvent.count).to eq(0)
+  end
+
   it "falls back to the entry's time when the event carries none" do
     payload = dm(mid: "m1")
     payload["entry"].first["messaging"].first.delete("timestamp")
