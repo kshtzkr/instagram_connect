@@ -8,7 +8,7 @@ module InstagramConnect
     #
     # Two rules shape this class:
     #
-    # 1. Nothing is dropped. An event with no handler, or belonging to no
+    # 1. Nothing is dropped, except for an account the host has unlinked. An event with no handler, or belonging to no
     #    connected account, still gets a row. Meta does not re-deliver, so a
     #    counter increment would be the only record that something was lost.
     # 2. One bad event cannot poison the batch. Each is wrapped in its own
@@ -32,6 +32,9 @@ module InstagramConnect
 
       def process_entry(payload, entry, summary)
         account = account_for(entry)
+        # Unlinked by the host: its messages are no longer ours to keep.
+        return if account && !account.active?
+
         entry_id = entry["id"].to_s
         occurred_at = Envelope.time_from(entry["time"])
 
