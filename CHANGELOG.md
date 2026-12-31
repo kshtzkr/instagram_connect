@@ -8,10 +8,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
-- **An unsent message is removed.** Meta repeats the message's id when a customer unsends it, so
-  the ledger dropped the notice as a duplicate and the message stayed readable. Its text and files
-  now go from the message, the inbox preview and the ledger's copy of the original event. The row
-  stays, marked deleted.
+- **An unsent message is marked as unsent.** Meta repeats the message's id when a customer unsends
+  it, so the ledger dropped the notice as a duplicate and the message showed no sign of it. The
+  notice now has its own ledger row and sets `deleted_at`. The text and files stay.
 
 ## [0.3.18] - 2026-07-28
 

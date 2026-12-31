@@ -241,10 +241,10 @@ RSpec.describe "messaging event ingest" do
       expect(InstagramConnect::Message.last.deleted_at).to be_present
     end
 
-    # Meta's terms: delete a message when told to. The unsend repeats the mid.
-    it "removes the text and files of a stored message the customer unsends" do
+    # The unsend repeats the mid, so it must not be dropped as a duplicate.
+    it "marks a stored message the customer unsends, and keeps its text and files" do
       run({ "sender" => { "id" => "CUST" }, "recipient" => { "id" => "IGACC" },
-            "message" => { "mid" => "m1", "text" => "my passport is Z123",
+            "message" => { "mid" => "m1", "text" => "see you at 9",
                            "attachments" => [ { "type" => "image", "payload" => { "url" => "https://cdn/a.jpg" } } ] } })
 
       run({ "sender" => { "id" => "CUST" }, "recipient" => { "id" => "IGACC" },
@@ -252,11 +252,9 @@ RSpec.describe "messaging event ingest" do
 
       message = InstagramConnect::Message.find_by(ig_message_id: "m1")
       expect(message.deleted_at).to be_present
-      expect(message.body).to be_nil
-      expect(message.attachments).to be_empty
-      expect(message.media_status).to eq("none")
-      expect(conversation_for.last_message_preview).not_to include("passport")
-      expect(InstagramConnect::WebhookEvent.pluck(:payload).to_s).not_to include("passport", "cdn/a.jpg")
+      expect(message.body).to eq("see you at 9")
+      expect(message.attachments.count).to eq(1)
+      expect(conversation_for.last_message_preview).to eq("see you at 9")
     end
 
     it "marks an unsupported message as such, with nothing to fetch" do

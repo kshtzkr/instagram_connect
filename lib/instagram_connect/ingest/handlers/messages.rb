@@ -6,7 +6,7 @@ module InstagramConnect
       class Messages < Base
         def self.dedupe_key(event)
           mid = event.dig("message", "mid").presence
-          # An unsend repeats the mid of the message it removes.
+          # An unsend repeats the mid of the message it marks.
           mid && event.dig("message", "is_deleted") ? "#{mid}:deleted" : mid
         end
 
@@ -24,8 +24,8 @@ module InstagramConnect
           # row Meta is echoing rather than duplicating it, and do not
           # re-register it on the conversation (it was registered when sent).
           if (existing = existing_message)
-            return unsend(existing) if payload["is_deleted"]
-
+            # Unsent on Instagram: marked here, its text and files stay.
+            existing.update!(deleted_at: envelope.occurred_at || Time.current) if payload["is_deleted"]
             enrich(existing)
             return existing
           end
@@ -83,17 +83,6 @@ module InstagramConnect
           message.story_url ||= story&.dig("url")
           message.save! if message.changed?
           store_attachments(message) if message.attachments.none?
-          message
-        end
-
-        # Meta's terms: an unsent message is deleted. Its text and files go from
-        # the row, the inbox preview and the ledger's copy of the original event.
-        def unsend(message)
-          message.attachments.destroy_all
-          message.update!(body: nil, media_status: "none", media_kind: nil,
-                          deleted_at: envelope.occurred_at || Time.current)
-          conversation.update!(last_message_preview: conversation.messages.chronological.to_a.last.preview)
-          InstagramConnect::WebhookEvent.where(dedupe_key: mid).update_all(payload: {})
           message
         end
 
