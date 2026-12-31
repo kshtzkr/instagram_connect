@@ -5,7 +5,9 @@ module InstagramConnect
       # this app, the Instagram app, or Meta Business Suite.
       class Messages < Base
         def self.dedupe_key(event)
-          event.dig("message", "mid").presence
+          mid = event.dig("message", "mid").presence
+          # An unsend repeats the mid of the message it marks.
+          mid && event.dig("message", "is_deleted") ? "#{mid}:deleted" : mid
         end
 
         # Without Meta's mid there is no way to dedupe this message against its
@@ -22,6 +24,8 @@ module InstagramConnect
           # row Meta is echoing rather than duplicating it, and do not
           # re-register it on the conversation (it was registered when sent).
           if (existing = existing_message)
+            # Unsent on Instagram: marked here, its text and files stay.
+            existing.update!(deleted_at: envelope.occurred_at || Time.current) if payload["is_deleted"]
             enrich(existing)
             return existing
           end

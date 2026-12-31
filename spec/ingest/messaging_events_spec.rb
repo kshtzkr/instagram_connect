@@ -241,6 +241,22 @@ RSpec.describe "messaging event ingest" do
       expect(InstagramConnect::Message.last.deleted_at).to be_present
     end
 
+    # The unsend repeats the mid, so it must not be dropped as a duplicate.
+    it "marks a stored message the customer unsends, and keeps its text and files" do
+      run({ "sender" => { "id" => "CUST" }, "recipient" => { "id" => "IGACC" },
+            "message" => { "mid" => "m1", "text" => "see you at 9",
+                           "attachments" => [ { "type" => "image", "payload" => { "url" => "https://cdn/a.jpg" } } ] } })
+
+      run({ "sender" => { "id" => "CUST" }, "recipient" => { "id" => "IGACC" },
+            "message" => { "mid" => "m1", "is_deleted" => true } }, time: 1_700_000_002_000)
+
+      message = InstagramConnect::Message.find_by(ig_message_id: "m1")
+      expect(message.deleted_at).to be_present
+      expect(message.body).to eq("see you at 9")
+      expect(message.attachments.count).to eq(1)
+      expect(conversation_for.last_message_preview).to eq("see you at 9")
+    end
+
     it "marks an unsupported message as such, with nothing to fetch" do
       run({ "sender" => { "id" => "CUST" }, "recipient" => { "id" => "IGACC" },
             "message" => { "mid" => "m1", "is_unsupported" => true } })
