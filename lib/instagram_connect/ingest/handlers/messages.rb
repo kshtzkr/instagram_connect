@@ -92,7 +92,7 @@ module InstagramConnect
           message.attachments.destroy_all
           message.update!(body: nil, media_status: "none", media_kind: nil,
                           deleted_at: envelope.occurred_at || Time.current)
-          conversation.update!(last_message_preview: conversation.messages.order(:id).last.preview)
+          conversation.update!(last_message_preview: conversation.messages.chronological.to_a.last.preview)
           InstagramConnect::WebhookEvent.where(dedupe_key: mid).update_all(payload: {})
           message
         end
