@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **An unsent message is removed.** Meta repeats the message's id when a customer unsends it, so
+  the ledger dropped the notice as a duplicate and the message stayed readable. Its text and files
+  now go from the message, the inbox preview and the ledger's copy of the original event. The row
+  stays, marked deleted.
+
 ## [0.3.18] - 2026-07-28
 
 ### Added
